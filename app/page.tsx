@@ -284,6 +284,7 @@ export default function Home() {
                 key={a.id}
                 name={a.name}
                 affiliation={a.affiliation}
+                scholarId={a.scholar_id.startsWith("local-") ? undefined : a.scholar_id}
                 photoUrl={a.photo_url}
                 href={`/authors/${a.id}`}
                 citations={a.citations}

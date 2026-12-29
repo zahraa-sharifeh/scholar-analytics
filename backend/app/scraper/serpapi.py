@@ -9,7 +9,7 @@ import httpx
 
 from app.core.config import settings
 from app.schemas.profile import ProfileData, PublicationData
-from app.scraper.profile_parser import BASE_URL
+from app.scraper.profile_parser import BASE_URL, normalize_scholar_photo_url
 
 SERPAPI_BASE_URL = "https://serpapi.com"
 PAGE_SIZE = 100
@@ -119,7 +119,7 @@ def _parse_profile_payload(payload: dict[str, Any], scholar_id: str) -> ProfileD
         scholar_id=scholar_id,
         affiliation=str(author.get("affiliations") or "").strip() or None,
         email_domain=email_match.group(1) if email_match else None,
-        photo_url=_web_url(author.get("thumbnail")),
+        photo_url=normalize_scholar_photo_url(author.get("thumbnail"), scholar_id),
         interests=interests,
         citations=citations,
         citations_recent=citations_recent,

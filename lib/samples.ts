@@ -26,6 +26,10 @@ export function scholarProfileUrl(scholarId: string) {
   return `https://scholar.google.com/citations?user=${encodeURIComponent(scholarId)}`;
 }
 
+export function scholarPhotoUrl(scholarId: string) {
+  return `https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=${encodeURIComponent(scholarId)}`;
+}
+
 const SCHOLAR_ID_RE = /^[A-Za-z0-9_-]{12}$/;
 
 export function extractScholarIdFromInput(value: string): string | null {

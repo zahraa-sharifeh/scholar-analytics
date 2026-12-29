@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Author, Publication
 from app.schemas.profile import ProfileData
+from app.scraper.profile_parser import normalize_scholar_photo_url
 
 
 def local_id(profile: ProfileData) -> str:
@@ -28,6 +29,7 @@ def save_profile(
         session.add(author)
     for field, value in profile.model_dump(exclude={"publications", "scholar_id"}).items():
         setattr(author, field, value)
+    author.photo_url = normalize_scholar_photo_url(profile.photo_url, scholar_id)
     publications = profile.publications[:MAX_PUBLICATIONS]
     author.source = source
     author.truncated = truncated or len(profile.publications) > MAX_PUBLICATIONS

@@ -1,13 +1,53 @@
 """Parse the HTML of a Google Scholar author profile page. No network access here."""
 
 import re
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
 from app.schemas.profile import ProfileData, PublicationData
 
 BASE_URL = "https://scholar.google.com"
+PHOTO_BASE_URL = "https://scholar.googleusercontent.com/citations"
+_SCHOLAR_ID_RE = re.compile(r"^[A-Za-z0-9_-]{12}$")
+_SCHOLAR_HOST_RE = re.compile(r"^(?:scholar\.google\.[a-z]{2,3}(?:\.[a-z]{2})?|scholar\.googleusercontent\.com)$")
+
+
+def normalize_scholar_photo_url(raw_url: str | None, scholar_id: str | None = None) -> str | None:
+    """Return a clean Google Scholar profile photo URL, or None for default silhouettes."""
+    canonical_id = scholar_id if scholar_id and _SCHOLAR_ID_RE.fullmatch(scholar_id) else None
+    fallback = f"{PHOTO_BASE_URL}?view_op=medium_photo&user={canonical_id}" if canonical_id else None
+
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return fallback
+
+    cleaned = raw_url.strip()
+    if "avatar_scholar_" in cleaned:
+        return None
+
+    # Local saved-HTML asset paths (e.g. "./Author_files/citations") cannot load on the web.
+    if not cleaned.startswith(("http://", "https://", "//", "/citations")):
+        return fallback
+
+    resolved = urljoin(BASE_URL, cleaned)
+    parsed = urlparse(resolved)
+    if parsed.scheme not in ("http", "https"):
+        return fallback
+
+    host = (parsed.hostname or "").lower()
+    if _SCHOLAR_HOST_RE.fullmatch(host):
+        query = parse_qs(parsed.query)
+        view_op = (query.get("view_op") or [""])[0]
+        user = (query.get("user") or [""])[0]
+        if parsed.path == "/citations" and view_op in ("view_photo", "medium_photo", "small_photo") and _SCHOLAR_ID_RE.fullmatch(user):
+            params: dict[str, str] = {"view_op": "medium_photo", "user": user}
+            citpid = (query.get("citpid") or [""])[0]
+            if citpid.isdigit():
+                params["citpid"] = citpid
+            return f"{PHOTO_BASE_URL}?{urlencode(params)}"
+        return fallback
+
+    return resolved
 
 
 class ProfileParseError(ValueError):
@@ -85,7 +125,10 @@ def parse_profile_html(html: str) -> ProfileData:
     if affiliation and affiliation.get("id") in ("gsc_prf_ivh", "gsc_prf_int"):
         affiliation = None
     email = re.search(r"Verified email at\s+([\w.-]+)", _text(soup.select_one("#gsc_prf_ivh")))
-    photo = soup.select_one("#gsc_prf_pup-img")
+    photo = soup.select_one("#gsc_prf_pup-img, #gsc_prf_pua img")
+    og_image = soup.select_one("meta[property='og:image']")
+    raw_photo = (photo.get("src") if photo else None) or (og_image.get("content") if og_image else None)
+    scholar_id = _find_scholar_id(soup)
 
     # Table cells: citations, h-index, i10-index, each as (all time, recent).
     stats = [_number(_text(cell)) for cell in soup.select("#gsc_rsb_st td.gsc_rsb_std")]
@@ -93,10 +136,10 @@ def parse_profile_html(html: str) -> ProfileData:
 
     return ProfileData(
         name=name,
-        scholar_id=_find_scholar_id(soup),
+        scholar_id=scholar_id,
         affiliation=_text(affiliation) or None,
         email_domain=email.group(1) if email else None,
-        photo_url=_web_url(photo.get("src")) if photo else None,
+        photo_url=normalize_scholar_photo_url(raw_photo, scholar_id),
         interests=[_text(a) for a in soup.select("#gsc_prf_int a")],
         citations=stats[0],
         citations_recent=stats[1],

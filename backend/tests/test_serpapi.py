@@ -57,6 +57,10 @@ def test_fetches_and_maps_serpapi_author_profile() -> None:
     assert seen_params[0]["author_id"] == "AbCd_123-xYz"
     assert profile.name == "Ada Lovelace"
     assert profile.email_domain == "engine.example"
+    assert (
+        profile.photo_url
+        == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=AbCd_123-xYz"
+    )
     assert profile.interests == ["Algorithms", "Computing"]
     assert (profile.citations, profile.citations_recent) == (1200, 450)
     assert (profile.h_index, profile.h_index_recent) == (18, 11)

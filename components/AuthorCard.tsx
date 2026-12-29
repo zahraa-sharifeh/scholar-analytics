@@ -32,7 +32,7 @@ export function AuthorCard({
   const body = (
     <>
       <div className="author-card-top">
-        <AuthorAvatar name={name} photoUrl={photoUrl} />
+        <AuthorAvatar name={name} photoUrl={photoUrl} scholarId={scholarId} />
         <div>
           <p className="author-card-name">
             {href && footer ? (

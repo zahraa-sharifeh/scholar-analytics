@@ -1,7 +1,7 @@
 import pytest
 
 from app.scraper.profile_id import extract_scholar_id
-from app.scraper.profile_parser import ProfileParseError, parse_profile_html
+from app.scraper.profile_parser import ProfileParseError, normalize_scholar_photo_url, parse_profile_html
 
 
 def test_parses_profile_fields(sample_html: str) -> None:
@@ -44,3 +44,29 @@ def test_accepts_ids_and_urls(value: str) -> None:
 def test_rejects_other_input(value: str) -> None:
     with pytest.raises(ValueError):
         extract_scholar_id(value)
+
+
+def test_normalizes_google_scholar_photo_urls() -> None:
+    assert (
+        normalize_scholar_photo_url(
+            "https://scholar.google.com/citations?view_op=view_photo&user=JicYPdAAAAAJ&citpid=2",
+            "JicYPdAAAAAJ",
+        )
+        == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=JicYPdAAAAAJ&citpid=2"
+    )
+    assert (
+        normalize_scholar_photo_url("./Hinton_files/citations.jpg", "JicYPdAAAAAJ")
+        == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=JicYPdAAAAAJ"
+    )
+    assert (
+        normalize_scholar_photo_url(
+            "https://scholar.google.com/citations/images/avatar_scholar_128.png",
+            "JicYPdAAAAAJ",
+        )
+        is None
+    )
+    assert (
+        normalize_scholar_photo_url(None, "JicYPdAAAAAJ")
+        == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=JicYPdAAAAAJ"
+    )
+    assert normalize_scholar_photo_url(None, "local-1234567890ab") is None
