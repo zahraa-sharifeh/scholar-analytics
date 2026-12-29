@@ -55,3 +55,14 @@ def test_failed_or_impossible_refresh_keeps_data(
     saved = client.post("/api/authors/import-html", json={"html": sample_html, "profile": "AbCd_123-xYz"}).json()
     assert client.post(f"/api/authors/{saved['id']}/refresh").status_code == 503
     assert client.get(f"/api/authors/{saved['id']}").json()["citations"] == 341
+
+
+def test_html_import_cannot_overwrite_live_author(
+    client: TestClient, sample_html: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fresh = parse_profile_html(sample_html)
+    monkeypatch.setattr(authors, "fetch_profile", lambda scholar_id: (fresh, False))
+    created = client.post("/api/authors/import", json={"profile": "AbCd_123-xYz"})
+    assert created.status_code == 200
+    overwrite = client.post("/api/authors/import-html", json={"html": sample_html, "profile": "AbCd_123-xYz"})
+    assert overwrite.status_code == 409

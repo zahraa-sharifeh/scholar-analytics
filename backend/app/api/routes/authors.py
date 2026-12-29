@@ -1,15 +1,16 @@
-from collections import deque
 import csv
+import hashlib
 import io
 import os
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_session
-from app.models import Author, Publication
+from app.models import Author, Publication, WriteRateLimit
 from app.schemas.profile import (
     AuthorDetail,
     AuthorSummary,
@@ -31,31 +32,55 @@ from app.services.profile_import import local_id, save_profile
 
 router = APIRouter(prefix="/api/authors", tags=["authors"])
 
-_RATE_WINDOW_SECONDS = 60.0
-_RATE_MAX_WRITES = 30
-_MAX_TRACKED_CLIENTS = 1024
-_write_hits: dict[str, deque[float]] = {}
+_RATE_WINDOW_SECONDS = 60
+_RATE_MAX_WRITES_PER_CLIENT = 20
+_RATE_MAX_WRITES_GLOBAL = 120
 
 
-def _rate_limit_writes(request: Request) -> None:
+def _trusted_client_key(request: Request) -> str:
+    # Read only platform-set edge headers; never trust a client-supplied X-Forwarded-For chain.
+    edge_ip = (
+        request.headers.get("x-vercel-forwarded-for", "").split(",")[0].strip()
+        or request.headers.get("x-real-ip", "").strip()
+        or (request.client.host if request.client else "")
+        or "unknown"
+    )
+    digest = hashlib.sha256(edge_ip.encode("utf-8")).hexdigest()[:24]
+    return f"ip:{digest}"
+
+
+def _consume_bucket(session: Session, key: str, now: int, limit: int) -> None:
+    row = session.get(WriteRateLimit, key)
+    if row is None:
+        session.add(WriteRateLimit(bucket_key=key, window_start=now, hit_count=1))
+        return
+    if now - row.window_start >= _RATE_WINDOW_SECONDS:
+        row.window_start = now
+        row.hit_count = 1
+        return
+    if row.hit_count >= limit:
+        raise HTTPException(429, "Too many requests. Please wait a minute and try again.")
+    row.hit_count += 1
+
+
+def _rate_limit_writes(request: Request, session: Session = Depends(get_session)) -> None:
     if os.environ.get("PYTEST_CURRENT_TEST"):
         return
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
-    now = time.monotonic()
-    cutoff = now - _RATE_WINDOW_SECONDS
-    if len(_write_hits) >= _MAX_TRACKED_CLIENTS and client_ip not in _write_hits:
-        stale = [ip for ip, hits in _write_hits.items() if not hits or hits[-1] < cutoff]
-        for ip in stale:
-            _write_hits.pop(ip, None)
-        if len(_write_hits) >= _MAX_TRACKED_CLIENTS:
-            _write_hits.pop(next(iter(_write_hits)), None)
-    hits = _write_hits.setdefault(client_ip, deque())
-    while hits and hits[0] < cutoff:
-        hits.popleft()
-    if len(hits) >= _RATE_MAX_WRITES:
-        raise HTTPException(429, "Too many requests. Please wait a minute and try again.")
-    hits.append(now)
+    now = int(time.time())
+    client_key = _trusted_client_key(request)
+    for attempt in range(2):
+        try:
+            session.execute(
+                delete(WriteRateLimit).where(WriteRateLimit.window_start < now - (_RATE_WINDOW_SECONDS * 2))
+            )
+            _consume_bucket(session, "global", now, _RATE_MAX_WRITES_GLOBAL)
+            _consume_bucket(session, client_key, now, _RATE_MAX_WRITES_PER_CLIENT)
+            session.commit()
+            return
+        except IntegrityError:
+            session.rollback()
+            if attempt == 1:
+                raise HTTPException(429, "Too many requests. Please wait a minute and try again.") from None
 
 
 def _scholar_id(value: str) -> str:
@@ -120,8 +145,14 @@ def import_from_html(body: HtmlImportRequest, session: Session = Depends(get_ses
     except ProfileParseError as error:
         raise HTTPException(422, str(error)) from error
     given = _scholar_id(body.profile) if body.profile else None
-    scholar_id = given or profile.scholar_id or local_id(profile)
-    return _detail(save_profile(session, profile, scholar_id[:32], "html"))
+    scholar_id = (given or profile.scholar_id or local_id(profile))[:32]
+    existing = session.scalar(select(Author).where(Author.scholar_id == scholar_id))
+    if existing is not None and existing.source == "live":
+        raise HTTPException(
+            409,
+            "This author was imported live from Google Scholar and cannot be overwritten by a saved HTML upload.",
+        )
+    return _detail(save_profile(session, profile, scholar_id, "html"))
 
 
 @router.get("", response_model=list[AuthorSummary])
