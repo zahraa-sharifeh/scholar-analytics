@@ -31,6 +31,11 @@ export interface LibraryStats {
   publication_count: number;
 }
 
+export interface AuthStatus {
+  configured: boolean;
+  unlocked: boolean;
+}
+
 export interface AuthorSummary {
   id: number;
   scholar_id: string;
@@ -72,7 +77,7 @@ export interface AuthorDetail extends AuthorSummary {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, init);
+    response = await fetch(`${API_URL}${path}`, { credentials: "same-origin", ...init });
   } catch {
     const target = API_URL || "the app API";
     throw new Error(`Cannot reach ${target}. Is the backend running?`);
@@ -96,6 +101,9 @@ function post<T>(path: string, body: unknown): Promise<T> {
 export const canRefresh = (author: AuthorSummary) => !author.scholar_id.startsWith("local-");
 
 export const api = {
+  authStatus: () => request<AuthStatus>("/api/auth/status"),
+  unlock: (password: string) => post<AuthStatus>("/api/auth/unlock", { password }),
+  lock: () => request<AuthStatus>("/api/auth/lock", { method: "POST" }),
   listAuthors: () => request<AuthorSummary[]>("/api/authors"),
   libraryStats: () => request<LibraryStats>("/api/authors/stats"),
   getAuthor: (id: string) => request<AuthorDetail>(`/api/authors/${encodeURIComponent(id)}`),

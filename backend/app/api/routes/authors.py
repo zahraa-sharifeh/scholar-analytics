@@ -1,16 +1,13 @@
 import csv
-import hashlib
 import io
-import os
-import time
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, func, select
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import rate_limit_writes, require_owner, require_same_origin
 from app.db.session import get_session
-from app.models import Author, Publication, WriteRateLimit
+from app.models import Author, Publication
 from app.schemas.profile import (
     AuthorDetail,
     AuthorSummary,
@@ -32,55 +29,7 @@ from app.services.profile_import import local_id, save_profile
 
 router = APIRouter(prefix="/api/authors", tags=["authors"])
 
-_RATE_WINDOW_SECONDS = 60
-_RATE_MAX_WRITES_PER_CLIENT = 20
-_RATE_MAX_WRITES_GLOBAL = 120
-
-
-def _trusted_client_key(request: Request) -> str:
-    # Read only platform-set edge headers; never trust a client-supplied X-Forwarded-For chain.
-    edge_ip = (
-        request.headers.get("x-vercel-forwarded-for", "").split(",")[0].strip()
-        or request.headers.get("x-real-ip", "").strip()
-        or (request.client.host if request.client else "")
-        or "unknown"
-    )
-    digest = hashlib.sha256(edge_ip.encode("utf-8")).hexdigest()[:24]
-    return f"ip:{digest}"
-
-
-def _consume_bucket(session: Session, key: str, now: int, limit: int) -> None:
-    row = session.get(WriteRateLimit, key)
-    if row is None:
-        session.add(WriteRateLimit(bucket_key=key, window_start=now, hit_count=1))
-        return
-    if now - row.window_start >= _RATE_WINDOW_SECONDS:
-        row.window_start = now
-        row.hit_count = 1
-        return
-    if row.hit_count >= limit:
-        raise HTTPException(429, "Too many requests. Please wait a minute and try again.")
-    row.hit_count += 1
-
-
-def _rate_limit_writes(request: Request, session: Session = Depends(get_session)) -> None:
-    if os.environ.get("PYTEST_CURRENT_TEST"):
-        return
-    now = int(time.time())
-    client_key = _trusted_client_key(request)
-    for attempt in range(2):
-        try:
-            session.execute(
-                delete(WriteRateLimit).where(WriteRateLimit.window_start < now - (_RATE_WINDOW_SECONDS * 2))
-            )
-            _consume_bucket(session, "global", now, _RATE_MAX_WRITES_GLOBAL)
-            _consume_bucket(session, client_key, now, _RATE_MAX_WRITES_PER_CLIENT)
-            session.commit()
-            return
-        except IntegrityError:
-            session.rollback()
-            if attempt == 1:
-                raise HTTPException(429, "Too many requests. Please wait a minute and try again.") from None
+_WRITE_GUARDS = [Depends(require_same_origin), Depends(require_owner), Depends(rate_limit_writes)]
 
 
 def _scholar_id(value: str) -> str:
@@ -112,12 +61,12 @@ def _detail(author: Author) -> AuthorDetail:
     )
 
 
-@router.post("/import", response_model=AuthorDetail, dependencies=[Depends(_rate_limit_writes)])
+@router.post("/import", response_model=AuthorDetail, dependencies=_WRITE_GUARDS)
 def import_from_scholar(body: ImportRequest, session: Session = Depends(get_session)) -> AuthorDetail:
     return _import_live(session, _scholar_id(body.profile))
 
 
-@router.post("/{author_id}/refresh", response_model=AuthorDetail, dependencies=[Depends(_rate_limit_writes)])
+@router.post("/{author_id}/refresh", response_model=AuthorDetail, dependencies=_WRITE_GUARDS)
 def refresh_author(author_id: int, session: Session = Depends(get_session)) -> AuthorDetail:
     """Download a stored author again. On failure the stored data is left as it was."""
     scholar_id = _require(session, author_id).scholar_id
@@ -138,7 +87,7 @@ def _import_live(session: Session, scholar_id: str) -> AuthorDetail:
     return _detail(save_profile(session, profile, scholar_id, "live", truncated))
 
 
-@router.post("/import-html", response_model=AuthorDetail, dependencies=[Depends(_rate_limit_writes)])
+@router.post("/import-html", response_model=AuthorDetail, dependencies=_WRITE_GUARDS)
 def import_from_html(body: HtmlImportRequest, session: Session = Depends(get_session)) -> AuthorDetail:
     try:
         profile = parse_profile_html(body.html)
@@ -176,7 +125,7 @@ def get_author(author_id: int, session: Session = Depends(get_session)) -> Autho
 @router.delete(
     "/{author_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(_rate_limit_writes)],
+    dependencies=_WRITE_GUARDS,
 )
 def delete_author(author_id: int, session: Session = Depends(get_session)) -> None:
     session.delete(_require(session, author_id))

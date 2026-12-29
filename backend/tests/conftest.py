@@ -2,6 +2,7 @@ import os
 
 # Must be set before the app is imported, so tests never touch a real database.
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
+os.environ["ADMIN_PASSWORD"] = "test-admin-password"
 
 from collections.abc import Iterator  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -20,7 +21,16 @@ def sample_html() -> str:
 
 
 @pytest.fixture
+def anon_client() -> Iterator[TestClient]:
+    Base.metadata.drop_all(engine)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
 def client() -> Iterator[TestClient]:
     Base.metadata.drop_all(engine)
     with TestClient(app) as test_client:
+        unlocked = test_client.post("/api/auth/unlock", json={"password": os.environ["ADMIN_PASSWORD"]})
+        assert unlocked.status_code == 200
         yield test_client

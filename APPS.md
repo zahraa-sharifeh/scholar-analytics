@@ -21,6 +21,10 @@ This project deploys as a single Grok Build App on **apps.grok.bot** with Next.j
 2. Set visibility to **Public** when confirming (or later in the app's Publish Settings).
 3. No manual `DATABASE_URL` or `API_REWRITE_TARGET` secrets are needed on Grok Build Apps: managed PostgreSQL injects `DATABASE_URL`, and `vercel.json` serves `/api/*` on the same origin.
 
+## App Secrets
+
+- `ADMIN_PASSWORD` — owner password used to unlock importing, refreshing, and deleting authors in the shared PostgreSQL library (dashboards, search, and CSV export stay public). Set any password you choose in Apps > App Secrets.
+
 ## Optional runtime settings
 
 - `SCHOLAR_REQUEST_DELAY` / `SCHOLAR_MAX_PAGES` — optional throttling for live Scholar imports
