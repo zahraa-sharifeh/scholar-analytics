@@ -16,7 +16,10 @@ PAGE_SIZE = 100
 
 
 def get_serpapi_api_key() -> str:
-    return (os.environ.get("SERPAPI_API_KEY") or settings.serpapi_api_key or "").strip()
+    raw = (os.environ.get("SERPAPI_API_KEY") or settings.serpapi_api_key or "").strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'":
+        raw = raw[1:-1].strip()
+    return raw
 
 
 def _safe_int(value: Any) -> int | None:

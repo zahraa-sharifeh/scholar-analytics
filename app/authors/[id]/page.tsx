@@ -8,7 +8,7 @@ import { ColumnChart, RankedBars } from "@/components/BarChart";
 import { ClientDateTime } from "@/components/ClientDateTime";
 import { ResearchInsights, SpotlightPublication } from "@/components/ResearchInsights";
 import { PublicationsTable } from "@/components/PublicationsTable";
-import { api, canRefresh, type AuthStatus, type AuthorDetail } from "@/lib/api";
+import { api, canRefresh, type AuthorDetail } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { scholarProfileUrl } from "@/lib/samples";
 
@@ -48,7 +48,6 @@ function scholarRecent(value: number | null): string | undefined {
 export default function AuthorPage() {
   const { id } = useParams<{ id: string }>();
   const [author, setAuthor] = useState<AuthorDetail | null>(null);
-  const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
@@ -57,7 +56,6 @@ export default function AuthorPage() {
       .getAuthor(id)
       .then(setAuthor)
       .catch((e: Error) => setError(e.message));
-    api.authStatus().then(setAuth).catch(() => setAuth({ configured: false, unlocked: false }));
   }, [id]);
 
   async function refresh(authorId: number) {
@@ -99,7 +97,6 @@ export default function AuthorPage() {
         <ProfileActions
           author={author}
           scholarLink={scholarLink}
-          canEdit={Boolean(auth?.unlocked)}
           refreshing={refreshing}
           onRefresh={refresh}
         />
@@ -199,13 +196,11 @@ function ProfileHero({ author }: { author: AuthorDetail }) {
 function ProfileActions({
   author,
   scholarLink,
-  canEdit,
   refreshing,
   onRefresh,
 }: {
   author: AuthorDetail;
   scholarLink: string | null;
-  canEdit: boolean;
   refreshing: boolean;
   onRefresh: (id: number) => void;
 }) {
@@ -224,7 +219,7 @@ function ProfileActions({
 
   return (
     <div className="profile-actions">
-      {canEdit && canRefresh(author) && (
+      {canRefresh(author) && (
         <button type="button" disabled={refreshing} onClick={() => onRefresh(author.id)}>
           {refreshing ? "Refreshing…" : "Refresh from Scholar"}
         </button>

@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from app.scraper.fetcher import ScholarBlockedError, ScholarFetchError, ScholarNotFoundError
-from app.scraper.serpapi import fetch_profile_via_serpapi
+from app.scraper.serpapi import fetch_profile_via_serpapi, get_serpapi_api_key
 
 _SAMPLE_PAYLOAD = {
     "author": {
@@ -70,6 +70,11 @@ def test_fetches_and_maps_serpapi_author_profile() -> None:
     assert profile.publications[0].venue == "Scientific Memoirs 3, 666-731, 1843"
     assert profile.publications[1].url is None
     assert profile.publications[1].citations == 0
+
+
+def test_serpapi_key_strips_wrapping_quotes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SERPAPI_API_KEY", '"quoted-key-value"')
+    assert get_serpapi_api_key() == "quoted-key-value"
 
 
 def test_serpapi_errors_never_leak_api_key() -> None:

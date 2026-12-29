@@ -1342,37 +1342,6 @@ a.pub-title:hover { text-decoration: underline; color: var(--primary-hover); }
   background: linear-gradient(180deg, #fff 0%, var(--sage-soft) 200%);
 }
 
-.owner-bar {
-  display: grid;
-  gap: 0.65rem;
-  margin-bottom: 1.15rem;
-  padding: 1rem 1.25rem;
-}
-
-.owner-bar-unlocked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  background: var(--success-bg);
-  border-color: var(--success-line);
-}
-
-.owner-bar-head {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.owner-bar-copy {
-  margin: 0;
-  font-size: 0.92rem;
-}
-
-.owner-bar-error {
-  margin: 0;
-}
-
 .recovery-callout {
   display: grid;
   gap: 0.75rem;

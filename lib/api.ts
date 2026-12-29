@@ -31,11 +31,6 @@ export interface LibraryStats {
   publication_count: number;
 }
 
-export interface AuthStatus {
-  configured: boolean;
-  unlocked: boolean;
-}
-
 export interface AuthorSummary {
   id: number;
   scholar_id: string;
@@ -101,9 +96,6 @@ function post<T>(path: string, body: unknown): Promise<T> {
 export const canRefresh = (author: AuthorSummary) => !author.scholar_id.startsWith("local-");
 
 export const api = {
-  authStatus: () => request<AuthStatus>("/api/auth/status"),
-  unlock: (password: string) => post<AuthStatus>("/api/auth/unlock", { password }),
-  lock: () => request<AuthStatus>("/api/auth/lock", { method: "POST" }),
   listAuthors: () => request<AuthorSummary[]>("/api/authors"),
   libraryStats: () => request<LibraryStats>("/api/authors/stats"),
   getAuthor: (id: string) => request<AuthorDetail>(`/api/authors/${encodeURIComponent(id)}`),

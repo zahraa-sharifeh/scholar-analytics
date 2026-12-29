@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.security import rate_limit_writes, require_owner, require_same_origin
+from app.core.security import rate_limit_writes, require_same_origin
 from app.db.session import get_session
 from app.models import Author, Publication
 from app.schemas.profile import (
@@ -29,7 +29,7 @@ from app.services.profile_import import local_id, save_profile
 
 router = APIRouter(prefix="/api/authors", tags=["authors"])
 
-_WRITE_GUARDS = [Depends(require_same_origin), Depends(require_owner), Depends(rate_limit_writes)]
+_WRITE_GUARDS = [Depends(require_same_origin), Depends(rate_limit_writes)]
 
 
 def _scholar_id(value: str) -> str:
