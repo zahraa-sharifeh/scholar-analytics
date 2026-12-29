@@ -11,6 +11,9 @@ from app.db.session import engine
 from app.models import Base
 
 logging.basicConfig(level=settings.log_level.upper())
+# Prevent httpx/httpcore from logging full outgoing request URLs (which may carry API query keys).
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 @asynccontextmanager

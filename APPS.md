@@ -24,6 +24,7 @@ This project deploys as a single Grok Build App on **apps.grok.bot** with Next.j
 ## App Secrets
 
 - `ADMIN_PASSWORD` — owner password used to unlock importing, refreshing, and deleting authors in the shared PostgreSQL library (dashboards, search, and CSV export stay public). Set any password you choose in Apps > App Secrets.
+- `SERPAPI_API_KEY` — optional SerpApi key for reliable cloud-side Google Scholar Author API lookups when Google Scholar blocks datacenter IPs (falls back to direct Scholar fetch + saved-HTML upload when unset).
 
 ## Optional runtime settings
 

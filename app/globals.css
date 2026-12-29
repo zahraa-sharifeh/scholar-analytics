@@ -1373,6 +1373,63 @@ a.pub-title:hover { text-decoration: underline; color: var(--primary-hover); }
   margin: 0;
 }
 
+.recovery-callout {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+  padding: 1.1rem 1.25rem;
+  background: var(--copper-soft);
+  border-color: rgb(154 107 69 / 35%);
+}
+
+.recovery-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.recovery-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.94rem;
+}
+
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.dropzone {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: rgb(255 253 249 / 85%);
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.dropzone.is-dragging {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.dropzone-label {
+  display: grid;
+  gap: 0.15rem;
+  cursor: pointer;
+}
+
+.dropzone-loaded {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--sage-deep);
+}
+
 @media (min-width: 640px) {
   .insights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

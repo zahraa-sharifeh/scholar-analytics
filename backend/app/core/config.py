@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     admin_password: str = ""
+    serpapi_api_key: str = ""
     scholar_request_delay: float = Field(default=3.0, ge=0.0, le=5.0)
     scholar_max_pages: int = Field(default=5, ge=1, le=5)
 
