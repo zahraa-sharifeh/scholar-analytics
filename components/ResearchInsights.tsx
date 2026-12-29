@@ -1,6 +1,6 @@
 import type { AuthorDetail } from "@/lib/api";
 import { buildInsights } from "@/lib/insights";
-import { formatCount } from "@/lib/format";
+import { formatCount, safeHttpUrl } from "@/lib/format";
 
 export function ResearchInsights({ author, hideMostCited = false }: { author: AuthorDetail; hideMostCited?: boolean }) {
   const insights = buildInsights(author).filter(
@@ -35,11 +35,13 @@ export function SpotlightPublication({ author }: { author: AuthorDetail }) {
 
   if (!top || top.citations === 0) return null;
 
+  const safeUrl = safeHttpUrl(top.url);
+
   return (
     <section className="panel spotlight-panel">
       <p className="spotlight-eyebrow">Top cited work in this import</p>
-      {top.url ? (
-        <a className="spotlight-title" href={top.url} target="_blank" rel="noreferrer">
+      {safeUrl ? (
+        <a className="spotlight-title" href={safeUrl} target="_blank" rel="noreferrer">
           {top.title}
         </a>
       ) : (

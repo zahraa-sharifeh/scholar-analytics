@@ -16,6 +16,9 @@ def local_id(profile: ProfileData) -> str:
     return "local-" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
+MAX_PUBLICATIONS = 500
+
+
 def save_profile(
     session: Session, profile: ProfileData, scholar_id: str, source: str, truncated: bool = False
 ) -> Author:
@@ -25,9 +28,10 @@ def save_profile(
         session.add(author)
     for field, value in profile.model_dump(exclude={"publications", "scholar_id"}).items():
         setattr(author, field, value)
+    publications = profile.publications[:MAX_PUBLICATIONS]
     author.source = source
-    author.truncated = truncated
+    author.truncated = truncated or len(profile.publications) > MAX_PUBLICATIONS
     author.imported_at = datetime.now(timezone.utc)
-    author.publications = [Publication(**p.model_dump()) for p in profile.publications]
+    author.publications = [Publication(**p.model_dump()) for p in publications]
     session.commit()
     return author

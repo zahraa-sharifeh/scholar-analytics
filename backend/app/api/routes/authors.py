@@ -1,7 +1,10 @@
+from collections import deque
 import csv
 import io
+import os
+import time
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -27,6 +30,32 @@ from app.services.analytics import build_analytics
 from app.services.profile_import import local_id, save_profile
 
 router = APIRouter(prefix="/api/authors", tags=["authors"])
+
+_RATE_WINDOW_SECONDS = 60.0
+_RATE_MAX_WRITES = 30
+_MAX_TRACKED_CLIENTS = 1024
+_write_hits: dict[str, deque[float]] = {}
+
+
+def _rate_limit_writes(request: Request) -> None:
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    now = time.monotonic()
+    cutoff = now - _RATE_WINDOW_SECONDS
+    if len(_write_hits) >= _MAX_TRACKED_CLIENTS and client_ip not in _write_hits:
+        stale = [ip for ip, hits in _write_hits.items() if not hits or hits[-1] < cutoff]
+        for ip in stale:
+            _write_hits.pop(ip, None)
+        if len(_write_hits) >= _MAX_TRACKED_CLIENTS:
+            _write_hits.pop(next(iter(_write_hits)), None)
+    hits = _write_hits.setdefault(client_ip, deque())
+    while hits and hits[0] < cutoff:
+        hits.popleft()
+    if len(hits) >= _RATE_MAX_WRITES:
+        raise HTTPException(429, "Too many requests. Please wait a minute and try again.")
+    hits.append(now)
 
 
 def _scholar_id(value: str) -> str:
@@ -58,12 +87,12 @@ def _detail(author: Author) -> AuthorDetail:
     )
 
 
-@router.post("/import", response_model=AuthorDetail)
+@router.post("/import", response_model=AuthorDetail, dependencies=[Depends(_rate_limit_writes)])
 def import_from_scholar(body: ImportRequest, session: Session = Depends(get_session)) -> AuthorDetail:
     return _import_live(session, _scholar_id(body.profile))
 
 
-@router.post("/{author_id}/refresh", response_model=AuthorDetail)
+@router.post("/{author_id}/refresh", response_model=AuthorDetail, dependencies=[Depends(_rate_limit_writes)])
 def refresh_author(author_id: int, session: Session = Depends(get_session)) -> AuthorDetail:
     """Download a stored author again. On failure the stored data is left as it was."""
     scholar_id = _require(session, author_id).scholar_id
@@ -84,7 +113,7 @@ def _import_live(session: Session, scholar_id: str) -> AuthorDetail:
     return _detail(save_profile(session, profile, scholar_id, "live", truncated))
 
 
-@router.post("/import-html", response_model=AuthorDetail)
+@router.post("/import-html", response_model=AuthorDetail, dependencies=[Depends(_rate_limit_writes)])
 def import_from_html(body: HtmlImportRequest, session: Session = Depends(get_session)) -> AuthorDetail:
     try:
         profile = parse_profile_html(body.html)
@@ -113,7 +142,11 @@ def get_author(author_id: int, session: Session = Depends(get_session)) -> Autho
     return _detail(_require(session, author_id))
 
 
-@router.delete("/{author_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{author_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(_rate_limit_writes)],
+)
 def delete_author(author_id: int, session: Session = Depends(get_session)) -> None:
     session.delete(_require(session, author_id))
     session.commit()

@@ -48,7 +48,11 @@ def fetch_profile(scholar_id: str, transport: httpx.BaseTransport | None = None)
     """Return the profile and whether the publication list was cut off at the page limit."""
     profile: ProfileData | None = None
     with httpx.Client(
-        base_url=BASE_URL, headers={"User-Agent": USER_AGENT}, timeout=20, transport=transport
+        base_url=BASE_URL,
+        headers={"User-Agent": USER_AGENT},
+        timeout=20,
+        follow_redirects=False,
+        transport=transport,
     ) as client:
         for page in range(settings.scholar_max_pages):
             if page:

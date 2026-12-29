@@ -1,4 +1,4 @@
-import { authorInitials, avatarToneClass } from "@/lib/format";
+import { authorInitials, avatarToneClass, safeHttpUrl } from "@/lib/format";
 
 export function AuthorAvatar({
   name,
@@ -10,12 +10,13 @@ export function AuthorAvatar({
   size?: "md" | "lg";
 }) {
   const className = size === "lg" ? "avatar avatar-lg" : "avatar";
-  if (photoUrl) {
+  const safePhoto = safeHttpUrl(photoUrl);
+  if (safePhoto) {
     const px = size === "lg" ? 84 : 48;
     return (
       <img
         className={className}
-        src={photoUrl}
+        src={safePhoto}
         alt=""
         width={px}
         height={px}

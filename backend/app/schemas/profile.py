@@ -38,7 +38,7 @@ class ImportRequest(BaseModel):
 
 
 class HtmlImportRequest(BaseModel):
-    html: str = Field(min_length=1, max_length=5_000_000)
+    html: str = Field(min_length=1, max_length=2_000_000)
     profile: str | None = Field(default=None, max_length=500)
 
 

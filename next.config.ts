@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const apiRewriteTarget = process.env.API_REWRITE_TARGET?.replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
   productionBrowserSourceMaps: false,
   async rewrites() {
     if (!apiRewriteTarget) {
