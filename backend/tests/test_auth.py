@@ -36,3 +36,17 @@ def test_cross_site_writes_are_rejected(sample_html: str) -> None:
             == 403
         )
         assert client.get(f"/api/authors/{author_id}").status_code == 200
+
+
+def test_writes_without_origin_are_rejected(sample_html: str) -> None:
+    Base.metadata.drop_all(engine)
+    with TestClient(app) as client:
+        response = client.post("/api/authors/import-html", json={"html": sample_html})
+        assert response.status_code == 403
+
+
+def test_write_rate_limit_rejects_excess_requests(client: TestClient, sample_html: str) -> None:
+    for _ in range(20):
+        assert client.post("/api/authors/import-html", json={"html": sample_html}).status_code == 200
+    blocked = client.post("/api/authors/import-html", json={"html": sample_html})
+    assert blocked.status_code == 429

@@ -1,7 +1,6 @@
 """CSRF checks and database-backed rate limiting for write endpoints."""
 
 import hashlib
-import os
 import time
 
 from fastapi import Depends, HTTPException, Request
@@ -22,8 +21,6 @@ def require_same_origin(request: Request) -> None:
     if sec_fetch_site:
         if sec_fetch_site not in ("same-origin", "none"):
             raise HTTPException(403, "Cross-origin requests are not allowed.")
-        return
-    if os.environ.get("PYTEST_CURRENT_TEST"):
         return
     origin = request.headers.get("origin", "").strip()
     if not origin or origin.lower() == "null":
@@ -64,8 +61,6 @@ def _enforce_rate_limit(
     per_client_limit: int,
     global_limit: int,
 ) -> None:
-    if os.environ.get("PYTEST_CURRENT_TEST"):
-        return
     now = int(time.time())
     client_key = _trusted_client_key(request, scope)
     global_key = f"{scope}:global"
