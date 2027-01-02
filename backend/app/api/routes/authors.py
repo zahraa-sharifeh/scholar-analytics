@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import rate_limit_writes, require_same_origin
 from app.db.session import get_session
 from app.models import Author, Publication
 from app.schemas.profile import (
@@ -27,6 +28,8 @@ from app.services.analytics import build_analytics
 from app.services.profile_import import local_id, save_profile
 
 router = APIRouter(prefix="/api/authors", tags=["authors"])
+
+_WRITE_GUARDS = [Depends(require_same_origin), Depends(rate_limit_writes)]
 
 
 def _scholar_id(value: str) -> str:
@@ -58,12 +61,12 @@ def _detail(author: Author) -> AuthorDetail:
     )
 
 
-@router.post("/import", response_model=AuthorDetail)
+@router.post("/import", response_model=AuthorDetail, dependencies=_WRITE_GUARDS)
 def import_from_scholar(body: ImportRequest, session: Session = Depends(get_session)) -> AuthorDetail:
     return _import_live(session, _scholar_id(body.profile))
 
 
-@router.post("/{author_id}/refresh", response_model=AuthorDetail)
+@router.post("/{author_id}/refresh", response_model=AuthorDetail, dependencies=_WRITE_GUARDS)
 def refresh_author(author_id: int, session: Session = Depends(get_session)) -> AuthorDetail:
     """Download a stored author again. On failure the stored data is left as it was."""
     scholar_id = _require(session, author_id).scholar_id
@@ -84,15 +87,21 @@ def _import_live(session: Session, scholar_id: str) -> AuthorDetail:
     return _detail(save_profile(session, profile, scholar_id, "live", truncated))
 
 
-@router.post("/import-html", response_model=AuthorDetail)
+@router.post("/import-html", response_model=AuthorDetail, dependencies=_WRITE_GUARDS)
 def import_from_html(body: HtmlImportRequest, session: Session = Depends(get_session)) -> AuthorDetail:
     try:
         profile = parse_profile_html(body.html)
     except ProfileParseError as error:
         raise HTTPException(422, str(error)) from error
     given = _scholar_id(body.profile) if body.profile else None
-    scholar_id = given or profile.scholar_id or local_id(profile)
-    return _detail(save_profile(session, profile, scholar_id[:32], "html"))
+    scholar_id = (given or profile.scholar_id or local_id(profile))[:32]
+    existing = session.scalar(select(Author).where(Author.scholar_id == scholar_id))
+    if existing is not None and existing.source == "live":
+        raise HTTPException(
+            409,
+            "This author was imported live from Google Scholar and cannot be overwritten by a saved HTML upload.",
+        )
+    return _detail(save_profile(session, profile, scholar_id, "html"))
 
 
 @router.get("", response_model=list[AuthorSummary])
@@ -113,7 +122,11 @@ def get_author(author_id: int, session: Session = Depends(get_session)) -> Autho
     return _detail(_require(session, author_id))
 
 
-@router.delete("/{author_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{author_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=_WRITE_GUARDS,
+)
 def delete_author(author_id: int, session: Session = Depends(get_session)) -> None:
     session.delete(_require(session, author_id))
     session.commit()

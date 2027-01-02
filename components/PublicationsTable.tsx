@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ClientOnly } from "@/components/ClientOnly";
 import type { Publication } from "@/lib/api";
+import { safeHttpUrl } from "@/lib/format";
 
 type SortKey = "title" | "year" | "citations";
 
@@ -96,11 +97,13 @@ export function PublicationsTable({ publications }: { publications: Publication[
                 </td>
               </tr>
             )}
-            {pageRows.map((p, i) => (
+            {pageRows.map((p, i) => {
+              const safeUrl = safeHttpUrl(p.url);
+              return (
               <tr key={`${p.title}-${start + i}`}>
                 <td className="pub-title-cell">
-                  {p.url ? (
-                    <a className="pub-title" href={p.url} target="_blank" rel="noreferrer">
+                  {safeUrl ? (
+                    <a className="pub-title" href={safeUrl} target="_blank" rel="noreferrer">
                       {p.title}
                     </a>
                   ) : (
@@ -113,7 +116,8 @@ export function PublicationsTable({ publications }: { publications: Publication[
                 <td className="num pub-year">{p.year ?? "—"}</td>
                 <td className="num pub-cites">{p.citations.toLocaleString("en-US")}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

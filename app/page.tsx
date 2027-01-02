@@ -7,7 +7,19 @@ import { AuthorCard } from "@/components/AuthorCard";
 import { ClientOnly } from "@/components/ClientOnly";
 import { api, canRefresh, type AuthorDetail, type AuthorSummary } from "@/lib/api";
 import { LibraryStatsBanner } from "@/components/LibraryStats";
-import { scholarProfileUrl, SAMPLE_AUTHORS } from "@/lib/samples";
+import { extractScholarIdFromInput, scholarProfileUrl, SAMPLE_AUTHORS } from "@/lib/samples";
+
+const MAX_HTML_BYTES = 2_000_000;
+const HTML_TOO_LARGE =
+  "Saved HTML file is larger than 2 MB. Save as 'Webpage, HTML Only' instead of 'Webpage, Complete'.";
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+function isBlockError(message: string): boolean {
+  return /blocked|quota|rate limit|captcha/i.test(message);
+}
 
 export default function Home() {
   const router = useRouter();
@@ -15,6 +27,9 @@ export default function Home() {
   const [profile, setProfile] = useState("");
   const [htmlProfile, setHtmlProfile] = useState("");
   const [savedHtml, setSavedHtml] = useState("");
+  const [htmlFileName, setHtmlFileName] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [blockedTarget, setBlockedTarget] = useState<{ input: string; scholarId: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -26,14 +41,22 @@ export default function Home() {
     api.listAuthors().then(setAuthors).catch(fail);
   }, []);
 
-  async function run(task: () => Promise<AuthorDetail>) {
+  async function run(task: () => Promise<AuthorDetail>, attemptedProfile?: string) {
     setBusy(true);
     setError("");
+    setBlockedTarget(null);
     try {
       const author = await task();
       router.push(`/authors/${author.id}`);
     } catch (e) {
-      fail(e);
+      const message = e instanceof Error ? e.message : "Something went wrong.";
+      setError(message);
+      if (attemptedProfile && isBlockError(message)) {
+        setBlockedTarget({
+          input: attemptedProfile,
+          scholarId: extractScholarIdFromInput(attemptedProfile),
+        });
+      }
       setBusy(false);
     }
   }
@@ -42,7 +65,7 @@ export default function Home() {
     if (busy) return;
     const value = scholarProfileUrl(scholarId);
     setProfile(value);
-    run(() => api.importProfile(value));
+    run(() => api.importProfile(value), value);
   }
 
   async function refresh(author: AuthorSummary) {
@@ -72,7 +95,20 @@ export default function Home() {
 
   async function onHtmlFile(file: File | undefined) {
     if (!file) return;
+    if (file.size > MAX_HTML_BYTES) {
+      setError(HTML_TOO_LARGE);
+      return;
+    }
+    setError("");
     setSavedHtml(await file.text());
+    setHtmlFileName(`${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`);
+  }
+
+  function jumpToHtmlImport() {
+    if (blockedTarget) {
+      setHtmlProfile(blockedTarget.scholarId ?? blockedTarget.input);
+    }
+    document.getElementById("import-saved-html")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   const savedByScholarId = useMemo(() => {
@@ -100,6 +136,44 @@ export default function Home() {
           {error}
         </p>
       )}
+      {blockedTarget && (
+        <div className="panel recovery-callout" role="region" aria-label="Import saved Scholar page">
+          <p className="recovery-title">Import this Google Scholar profile manually instead</p>
+          <ol className="recovery-steps">
+            <li>
+              Open the profile directly in your browser
+              {blockedTarget.scholarId && (
+                <>
+                  :{" "}
+                  <a href={scholarProfileUrl(blockedTarget.scholarId)} target="_blank" rel="noreferrer">
+                    Open Scholar profile
+                  </a>
+                </>
+              )}
+            </li>
+            <li>
+              Save the page with <strong>Ctrl+S</strong> (or <strong>Cmd+S</strong>) as{" "}
+              <strong>Webpage, HTML Only</strong>.
+            </li>
+            <li>Drop that saved `.html` file into the importer below.</li>
+          </ol>
+          <div className="recovery-actions">
+            {blockedTarget.scholarId && (
+              <a
+                className="button secondary"
+                href={scholarProfileUrl(blockedTarget.scholarId)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open Scholar profile
+              </a>
+            )}
+            <button type="button" onClick={jumpToHtmlImport}>
+              Jump to HTML importer
+            </button>
+          </div>
+        </div>
+      )}
       {notice && (
         <p className="alert alert-success" role="status">
           {notice}
@@ -117,7 +191,7 @@ export default function Home() {
           className="panel panel-accent search-panel"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => api.importProfile(profile));
+            run(() => api.importProfile(profile), profile);
           }}
         >
           <label htmlFor="profile">Google Scholar profile URL or author ID</label>
@@ -135,7 +209,7 @@ export default function Home() {
             </button>
           </div>
           <p className="muted">
-            Large profiles take a few seconds because requests are deliberately spaced out.
+            Large profiles take longer because every results page is imported.
           </p>
         </form>
       </ClientOnly>
@@ -165,19 +239,19 @@ export default function Home() {
                 footer={
                   saved ? (
                     <div className="author-card-actions">
-                      <Link href={`/authors/${saved.id}`} className="text-button">
+                      <Link href={`/authors/${saved.id}`} className="card-action card-action-primary">
                         Open dashboard
                       </Link>
-                      <button type="button" className="text-button" onClick={() => analyzeSample(sample.scholarId)}>
-                        Refresh from Scholar
+                      <button type="button" className="card-action" onClick={() => analyzeSample(sample.scholarId)}>
+                        Refresh
                       </button>
                       <a
-                        className="text-button"
+                        className="card-action"
                         href={scholarProfileUrl(sample.scholarId)}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Open Scholar profile
+                        Scholar
                       </a>
                     </div>
                   ) : undefined
@@ -207,6 +281,7 @@ export default function Home() {
                 key={a.id}
                 name={a.name}
                 affiliation={a.affiliation}
+                scholarId={a.scholar_id.startsWith("local-") ? undefined : a.scholar_id}
                 photoUrl={a.photo_url}
                 href={`/authors/${a.id}`}
                 citations={a.citations}
@@ -214,14 +289,14 @@ export default function Home() {
                 i10Index={a.i10_index}
                 footer={
                   <div className="author-card-actions">
-                    <Link href={`/authors/${a.id}`} className="text-button">
+                    <Link href={`/authors/${a.id}`} className="card-action card-action-primary">
                       Open dashboard
                     </Link>
                     <span className="muted">{a.source === "live" ? "Live import" : "Saved page"}</span>
                     {canRefresh(a) && (
                       <button
                         type="button"
-                        className="text-button"
+                        className="card-action"
                         disabled={refreshing !== null}
                         onClick={(e) => {
                           e.preventDefault();
@@ -233,7 +308,7 @@ export default function Home() {
                     )}
                     <button
                       type="button"
-                      className="text-button danger"
+                      className="card-action card-action-danger"
                       onClick={(e) => {
                         e.preventDefault();
                         remove(a);
@@ -249,12 +324,13 @@ export default function Home() {
         )}
       </section>
 
-      <section className="section import-section">
+      <section id="import-saved-html" className="section import-section">
         <div className="section-head">
           <h2>Import a saved profile page</h2>
           <p className="section-lead">
-            If Scholar blocks the live lookup, save the author page in your browser and upload or paste the HTML here.
-            The importer reads the page only and does not fetch any URL from the saved page.
+            If Scholar blocks the live lookup, save the author page in your browser (Webpage, HTML Only) and drop or
+            paste the `.html` file here. The importer reads the page only and does not fetch any URL from the saved
+            page.
           </p>
         </div>
         <ClientOnly
@@ -268,6 +344,10 @@ export default function Home() {
             className="panel search-panel"
             onSubmit={(e) => {
               e.preventDefault();
+              if (utf8ByteLength(savedHtml) > MAX_HTML_BYTES) {
+                setError(HTML_TOO_LARGE);
+                return;
+              }
               run(() => api.importFromHtml(savedHtml, htmlProfile || profile || undefined));
             }}
           >
@@ -279,20 +359,57 @@ export default function Home() {
               placeholder="Optional profile URL or author ID"
               autoComplete="off"
             />
-            <div className="file-input">
-              <label htmlFor="html-file">Saved Google Scholar profile HTML file</label>
+            <div
+              className={dragging ? "dropzone is-dragging" : "dropzone"}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                void onHtmlFile(e.dataTransfer.files?.[0]);
+              }}
+            >
+              <label htmlFor="html-file" className="dropzone-label">
+                <strong>Drop a saved Google Scholar `.html` file here</strong>
+                <span className="muted">or click to choose a file (HTML Only, up to 2 MB)</span>
+              </label>
               <input
                 id="html-file"
                 type="file"
                 accept=".html,.htm,text/html"
-                onChange={(e) => onHtmlFile(e.target.files?.[0])}
+                onChange={(e) => void onHtmlFile(e.target.files?.[0])}
               />
+              {htmlFileName && (
+                <p className="dropzone-loaded">
+                  Loaded <strong>{htmlFileName}</strong> — ready to import.{" "}
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      setSavedHtml("");
+                      setHtmlFileName(null);
+                    }}
+                  >
+                    Clear
+                  </button>
+                </p>
+              )}
             </div>
-            <label htmlFor="saved-html">Saved Google Scholar profile HTML</label>
+            <label htmlFor="saved-html">Or paste saved Google Scholar profile HTML</label>
             <textarea
               id="saved-html"
               value={savedHtml}
-              onChange={(e) => setSavedHtml(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSavedHtml(next);
+                setHtmlFileName(null);
+                if (utf8ByteLength(next) > MAX_HTML_BYTES) {
+                  setError(HTML_TOO_LARGE);
+                }
+              }}
               placeholder="Or paste the saved Scholar profile HTML here"
               spellCheck={false}
               autoCorrect="off"

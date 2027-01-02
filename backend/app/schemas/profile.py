@@ -37,9 +37,19 @@ class ImportRequest(BaseModel):
     profile: str = Field(min_length=1, max_length=500, description="Scholar profile URL or user id")
 
 
+MAX_HTML_BYTES = 2_000_000
+
+
 class HtmlImportRequest(BaseModel):
-    html: str = Field(min_length=1, max_length=5_000_000)
+    html: str = Field(min_length=1, max_length=MAX_HTML_BYTES)
     profile: str | None = Field(default=None, max_length=500)
+
+    @field_validator("html")
+    @classmethod
+    def _html_fits_byte_limit(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > MAX_HTML_BYTES:
+            raise ValueError("Saved HTML is larger than 2 MB.")
+        return value
 
 
 class LibraryStats(BaseModel):

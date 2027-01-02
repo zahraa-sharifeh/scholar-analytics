@@ -19,6 +19,12 @@ A web application that imports a Google Scholar author profile, stores the publi
 ## Project layout
 
 ```text
+api/           # ASGI entrypoint for same-origin /api deployment
+app/           # Next.js App Router pages
+components/    # React UI components
+lib/           # API client and analytics helpers
+migrations/    # PostgreSQL schema migrations
+scripts/       # Build-time migration runner
 backend/
   app/
     api/       # HTTP routes
@@ -26,7 +32,6 @@ backend/
     schemas/   # Pydantic request/response types
     scraper/   # Scholar HTML parsing boundary
     services/  # application orchestration
-frontend/      # Next.js application
 ```
 
 ## Quick start with Docker
@@ -49,17 +54,16 @@ pip install -e ".[dev]"
 uvicorn app.main:app --reload
 ```
 
-Frontend:
+Frontend (from the repo root):
 
 ```bash
-cd frontend
 npm install
-npm run dev
+API_REWRITE_TARGET=http://127.0.0.1:8000 npm run dev
 ```
 
 Without `DATABASE_URL`, the API stores data in `backend/scholar.db` (SQLite), so no database server is needed. Settings are read from `backend/.env` when running locally.
 
-If port 8000 is already taken, start the API with `--port 8010` and put `NEXT_PUBLIC_API_BASE_URL=http://localhost:8010` in `frontend/.env.local`.
+If port 8000 is already taken, start the API with `--port 8010` and pass `API_REWRITE_TARGET=http://127.0.0.1:8010` (or set `NEXT_PUBLIC_API_BASE_URL=http://localhost:8010` in `.env.local`).
 
 ## API
 
@@ -77,7 +81,7 @@ Interactive documentation is at `/docs`.
 
 ## About scraping Google Scholar
 
-Google Scholar has no official API, and its terms restrict automated access. The importer only runs when a user asks, waits between requests, stops at 500 publications by default and does not try to get around CAPTCHAs or blocks. If it is blocked, wait a while before trying again. The API can still store a saved profile page through `/api/authors/import-html`.
+Google Scholar has no official API, and its terms restrict automated access. The importer only runs when a user asks, waits between requests, follows every results page until the profile is exhausted, and does not try to get around CAPTCHAs or blocks. If it is blocked, wait a while before trying again. The API can still store a saved profile page through `/api/authors/import-html`.
 
 The parser depends on Scholar's current page markup and may need updating if Google changes it.
 

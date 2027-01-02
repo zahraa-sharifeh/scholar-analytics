@@ -72,7 +72,7 @@ export interface AuthorDetail extends AuthorSummary {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, init);
+    response = await fetch(`${API_URL}${path}`, { credentials: "same-origin", ...init });
   } catch {
     const target = API_URL || "the app API";
     throw new Error(`Cannot reach ${target}. Is the backend running?`);

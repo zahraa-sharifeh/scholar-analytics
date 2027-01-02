@@ -32,8 +32,8 @@ export function AuthorCard({
   const body = (
     <>
       <div className="author-card-top">
-        <AuthorAvatar name={name} photoUrl={photoUrl} />
-        <div>
+        <AuthorAvatar name={name} photoUrl={photoUrl} scholarId={scholarId} />
+        <div className="author-card-copy">
           <p className="author-card-name">
             {href && footer ? (
               <Link href={href} className="author-card-title-link">
@@ -44,33 +44,33 @@ export function AuthorCard({
             )}
           </p>
           {affiliation && <p className="author-card-affil">{affiliation}</p>}
-          {(citations !== undefined || hIndex !== undefined) && (
-            <p className="author-card-metrics">
-              {citations !== undefined && <span className="metric-pill">{formatCount(citations)} cites</span>}
-              {hIndex !== undefined && <span className="metric-pill">h-index {formatCount(hIndex)}</span>}
-              {i10Index !== undefined && i10Index !== null && (
-                <span className="metric-pill metric-pill-alt">i10 {formatCount(i10Index)}</span>
-              )}
-            </p>
-          )}
         </div>
       </div>
+      {(citations !== undefined || hIndex !== undefined) && (
+        <p className="author-card-metrics">
+          {citations !== undefined && <span className="metric-pill">{formatCount(citations)} cites</span>}
+          {hIndex !== undefined && <span className="metric-pill">h-index {formatCount(hIndex)}</span>}
+          {i10Index !== undefined && i10Index !== null && (
+            <span className="metric-pill metric-pill-alt">i10 {formatCount(i10Index)}</span>
+          )}
+        </p>
+      )}
       {footer ?? (
         <div className="author-card-actions">
           {onAnalyze ? (
-            <button type="button" className="text-button" onClick={onAnalyze}>
+            <button type="button" className="card-action card-action-primary" onClick={onAnalyze}>
               Analyze profile
             </button>
           ) : null}
           {scholarId ? (
             <a
-              className="text-button"
+              className="card-action"
               href={scholarProfileUrl(scholarId)}
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
             >
-              Open Scholar profile
+              Scholar
             </a>
           ) : null}
         </div>

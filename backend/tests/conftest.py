@@ -23,4 +23,5 @@ def sample_html() -> str:
 def client() -> Iterator[TestClient]:
     Base.metadata.drop_all(engine)
     with TestClient(app) as test_client:
+        test_client.headers.update({"Sec-Fetch-Site": "same-origin"})
         yield test_client

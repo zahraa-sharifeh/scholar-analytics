@@ -94,7 +94,12 @@ export default function AuthorPage() {
 
       <header className="dashboard-header">
         <ProfileHero author={author} />
-        <ProfileActions author={author} scholarLink={scholarLink} refreshing={refreshing} onRefresh={refresh} />
+        <ProfileActions
+          author={author}
+          scholarLink={scholarLink}
+          refreshing={refreshing}
+          onRefresh={refresh}
+        />
       </header>
 
       {error && (
@@ -167,7 +172,7 @@ export default function AuthorPage() {
 function ProfileHero({ author }: { author: AuthorDetail }) {
   return (
     <div className="profile-hero">
-      <AuthorAvatar name={author.name} photoUrl={author.photo_url} size="lg" />
+      <AuthorAvatar name={author.name} photoUrl={author.photo_url} scholarId={author.scholar_id} size="lg" />
       <div>
         <h1>{author.name}</h1>
         {author.affiliation && <p className="lead">{author.affiliation}</p>}

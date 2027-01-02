@@ -10,6 +10,7 @@ import httpx
 
 from app.core.config import settings
 from app.scraper.profile_parser import BASE_URL, parse_profile_html
+from app.scraper.serpapi import fetch_profile_via_serpapi, get_serpapi_api_key
 from app.schemas.profile import ProfileData
 
 PAGE_SIZE = 100
@@ -46,9 +47,18 @@ def _get(client: httpx.Client, params: dict[str, str | int]) -> str:
 
 def fetch_profile(scholar_id: str, transport: httpx.BaseTransport | None = None) -> tuple[ProfileData, bool]:
     """Return the profile and whether the publication list was cut off at the page limit."""
+    if transport is None:
+        serpapi_key = get_serpapi_api_key()
+        if serpapi_key:
+            return fetch_profile_via_serpapi(scholar_id, serpapi_key)
+
     profile: ProfileData | None = None
     with httpx.Client(
-        base_url=BASE_URL, headers={"User-Agent": USER_AGENT}, timeout=20, transport=transport
+        base_url=BASE_URL,
+        headers={"User-Agent": USER_AGENT},
+        timeout=20,
+        follow_redirects=False,
+        transport=transport,
     ) as client:
         for page in range(settings.scholar_max_pages):
             if page:

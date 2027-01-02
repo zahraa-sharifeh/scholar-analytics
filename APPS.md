@@ -1,53 +1,31 @@
 # Publish on Grok Build Apps
 
-This project is set up to deploy like [Scholar Lens](https://scholar-lens.apps.grok.bot/) on **apps.grok.bot**.
-
-## Prerequisites
-
-- Grok Build **paid plan** with **Cloud Agents** and **Apps** enabled
-- GitHub repo pushed: `https://github.com/TalasCode/scholar-analytics`
-- Local UI work committed on `main`
-
-## Deploy (Cloud Agent only)
-
-App publishing is **not** available from a local-only agent. Use a **Cloud** agent:
-
-1. Open [cursor.com/agents](https://cursor.com/agents) (or Grok Bot) and start a **Cloud** agent on `TalasCode/scholar-analytics` / `main`.
-2. Send a prompt like:
-
-   ```text
-   Deploy this repo as a public Grok App named scholar-analytics (or scholar-lens style).
-   Use cursor-app.json managed Postgres and migrations/*.sql.
-   Serve the Next.js frontend on the public URL with API on the same origin (/api → FastAPI backend).
-   Match behavior of https://scholar-lens.apps.grok.bot/ including HTML import when Scholar blocks live fetch.
-   Prepare the app tray for preview, then list anything I must set in App Secrets before publish.
-   ```
-
-3. When the agent finishes, open the **preview tray**, test analyze + import, then **Publish**.
-4. Choose your URL slug (for example `scholar-analytics.apps.grok.bot`).
-5. In the app **Access** panel, set visibility to **Public** (if your plan/team allows it).
-6. Fix any security review findings and publish again until you get a live link.
+This project deploys as a single Grok Build App on **apps.grok.bot** with Next.js on the public URL, FastAPI serving `/api/*` and `/health` on the same origin, and managed PostgreSQL.
 
 ## Platform config in this repo
 
 | File | Purpose |
 | --- | --- |
-| `cursor-app.json` | Requests managed Postgres (`DATABASE_URL` at runtime) |
-| `migrations/001_schema.sql` | Schema applied on publish |
-| `frontend/next.config.ts` | Same-origin `/api` rewrites when `API_REWRITE_TARGET` is set at build |
+| `cursor-app.json` | Requests managed PostgreSQL (`DATABASE_URL` injected at build and runtime) |
+| `migrations/001_schema.sql` | PostgreSQL schema applied during build |
+| `scripts/migrate.mjs` | Runs pending `migrations/*.sql` after `next build` when `DATABASE_URL` is set |
+| `api/index.py` | Python ASGI entrypoint exposing `backend/app/main.py` (`FastAPI`) |
+| `requirements.txt` | Python dependencies for the `/api` runtime |
+| `vercel.json` | Routes `/api/*` and `/health` to `api/index.py` on the same origin |
+| `next.config.ts` | Optional `API_REWRITE_TARGET` rewrites for local dev and Docker |
 | `docker-compose.yml` | Local full stack (Postgres + API + UI) |
 
-## Secrets (Apps dashboard — never commit values)
+## Publishing
 
-Typical runtime variables the deploy agent will ask for:
+1. Confirm the publish proposal in Grok Build and choose your URL slug (for example `scholar-analytics`).
+2. Set visibility to **Public** when confirming (or later in the app's Publish Settings).
+3. No manual `DATABASE_URL` or `API_REWRITE_TARGET` secrets are needed on Grok Build Apps: managed PostgreSQL injects `DATABASE_URL`, and `vercel.json` serves `/api/*` on the same origin.
 
-- `API_REWRITE_TARGET` — internal URL of the FastAPI service (set at build for Next rewrites)
-- `CORS_ORIGINS` — public app URL (for direct API access during development)
-- `SCHOLAR_REQUEST_DELAY` / `SCHOLAR_MAX_PAGES` — optional throttling for live Scholar import
+## App Secrets
 
-Do **not** put real `DATABASE_URL` in the repository; Grok injects it when Postgres is enabled.
+- `SERPAPI_API_KEY` — optional SerpApi key for reliable cloud-side Google Scholar Author API lookups when Google Scholar blocks datacenter IPs (falls back to direct Scholar fetch + saved-HTML upload when unset).
 
-## After publish
+## Optional runtime settings
 
-- Republish once if the database connection fails after a platform update (known fixed issue, Dec 2026).
-- Use **Export CSV** and **Import saved page** on the live URL to verify API + DB.
+- `SCHOLAR_REQUEST_DELAY` / `SCHOLAR_MAX_PAGES` — optional throttling for live Scholar imports
+- `API_REWRITE_TARGET` — only needed for local dev (`next dev` proxying to `uvicorn`) or standalone Docker builds

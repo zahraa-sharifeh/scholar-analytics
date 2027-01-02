@@ -10,6 +10,10 @@ dist/
 coverage/
 
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
+.pglite/
 *.egg-info/
 *.tsbuildinfo
 .env*.local
