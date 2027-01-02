@@ -29,7 +29,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     serpapi_api_key: str = ""
     scholar_request_delay: float = Field(default=3.0, ge=0.0, le=5.0)
-    scholar_max_pages: int = Field(default=5, ge=1, le=5)
+    # 100 publications per page. The default is high enough to exhaust typical Scholar profiles.
+    scholar_max_pages: int = Field(default=50, ge=1, le=100)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

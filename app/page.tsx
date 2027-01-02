@@ -209,7 +209,7 @@ export default function Home() {
             </button>
           </div>
           <p className="muted">
-            Large profiles take a few seconds because requests are deliberately spaced out.
+            Large profiles take longer because every results page is imported.
           </p>
         </form>
       </ClientOnly>
@@ -239,19 +239,19 @@ export default function Home() {
                 footer={
                   saved ? (
                     <div className="author-card-actions">
-                      <Link href={`/authors/${saved.id}`} className="text-button">
+                      <Link href={`/authors/${saved.id}`} className="card-action card-action-primary">
                         Open dashboard
                       </Link>
-                      <button type="button" className="text-button" onClick={() => analyzeSample(sample.scholarId)}>
-                        Refresh from Scholar
+                      <button type="button" className="card-action" onClick={() => analyzeSample(sample.scholarId)}>
+                        Refresh
                       </button>
                       <a
-                        className="text-button"
+                        className="card-action"
                         href={scholarProfileUrl(sample.scholarId)}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Open Scholar profile
+                        Scholar
                       </a>
                     </div>
                   ) : undefined
@@ -289,14 +289,14 @@ export default function Home() {
                 i10Index={a.i10_index}
                 footer={
                   <div className="author-card-actions">
-                    <Link href={`/authors/${a.id}`} className="text-button">
+                    <Link href={`/authors/${a.id}`} className="card-action card-action-primary">
                       Open dashboard
                     </Link>
                     <span className="muted">{a.source === "live" ? "Live import" : "Saved page"}</span>
                     {canRefresh(a) && (
                       <button
                         type="button"
-                        className="text-button"
+                        className="card-action"
                         disabled={refreshing !== null}
                         onClick={(e) => {
                           e.preventDefault();
@@ -308,7 +308,7 @@ export default function Home() {
                     )}
                     <button
                       type="button"
-                      className="text-button danger"
+                      className="card-action card-action-danger"
                       onClick={(e) => {
                         e.preventDefault();
                         remove(a);

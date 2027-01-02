@@ -81,6 +81,23 @@ def test_html_import_keeps_default_silhouette_photos(client: TestClient, sample_
     assert created.json()["photo_url"] is None
 
 
+def test_html_import_retargets_photo_when_scholar_id_changes(client: TestClient, sample_html: str) -> None:
+    html = sample_html.replace(
+        "</head>",
+        '<link rel="canonical" href="https://scholar.google.com/citations?user=AbCd_123-xYz" /></head>',
+    ).replace(
+        '<div id="gsc_prf_i">',
+        '<div id="gsc_prf_i"><img id="gsc_prf_pup-img" src="https://scholar.google.com/citations?view_op=view_photo&amp;user=AbCd_123-xYz&amp;citpid=2" />',
+    )
+    created = client.post("/api/authors/import-html", json={"html": html, "profile": "ZyXw_987-aBc"})
+    assert created.status_code == 200
+    assert created.json()["scholar_id"] == "ZyXw_987-aBc"
+    assert (
+        created.json()["photo_url"]
+        == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=ZyXw_987-aBc"
+    )
+
+
 def test_html_import_fills_photo_when_page_has_no_scholar_id(client: TestClient, sample_html: str) -> None:
     created = client.post("/api/authors/import-html", json={"html": sample_html, "profile": "AbCd_123-xYz"})
     assert created.status_code == 200

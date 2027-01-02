@@ -81,7 +81,7 @@ Interactive documentation is at `/docs`.
 
 ## About scraping Google Scholar
 
-Google Scholar has no official API, and its terms restrict automated access. The importer only runs when a user asks, waits between requests, stops at 500 publications by default and does not try to get around CAPTCHAs or blocks. If it is blocked, wait a while before trying again. The API can still store a saved profile page through `/api/authors/import-html`.
+Google Scholar has no official API, and its terms restrict automated access. The importer only runs when a user asks, waits between requests, follows every results page until the profile is exhausted, and does not try to get around CAPTCHAs or blocks. If it is blocked, wait a while before trying again. The API can still store a saved profile page through `/api/authors/import-html`.
 
 The parser depends on Scholar's current page markup and may need updating if Google changes it.
 

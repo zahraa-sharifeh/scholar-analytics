@@ -72,6 +72,38 @@ def test_fetches_and_maps_serpapi_author_profile() -> None:
     assert profile.publications[1].citations == 0
 
 
+def test_serpapi_fetches_every_results_page() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        start = int(request.url.params.get("start", "0"))
+        remaining = max(0, 620 - start)
+        count = min(100, remaining)
+        payload = {
+            **_SAMPLE_PAYLOAD,
+            "articles": [
+                {
+                    "title": f"Paper {start + index}",
+                    "authors": "A Lovelace",
+                    "publication": "Journal, 2020",
+                    "cited_by": {"value": 1},
+                    "year": "2020",
+                }
+                for index in range(count)
+            ],
+        }
+        if start + count < 620:
+            payload["serpapi_pagination"] = {"next": "https://serpapi.com/search.json?start=next"}
+        return httpx.Response(200, json=payload)
+
+    profile, truncated = fetch_profile_via_serpapi(
+        "AbCd_123-xYz", "secret-key-value", transport=httpx.MockTransport(handler)
+    )
+
+    assert truncated is False
+    assert len(profile.publications) == 620
+    assert profile.publications[0].title == "Paper 0"
+    assert profile.publications[-1].title == "Paper 619"
+
+
 def test_serpapi_key_strips_wrapping_quotes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SERPAPI_API_KEY", '"quoted-key-value"')
     assert get_serpapi_api_key() == "quoted-key-value"
