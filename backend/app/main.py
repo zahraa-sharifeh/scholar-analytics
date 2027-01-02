@@ -31,11 +31,14 @@ app = FastAPI(
     redoc_url=None if settings.is_published else "/redoc",
     openapi_url=None if settings.is_published else "/openapi.json",
 )
-_allowed_origins = [
-    origin.strip()
-    for origin in settings.cors_origins.split(",")
-    if origin.strip() and origin.strip() != "*"
-]
+def allowed_cors_origins(raw: str) -> list[str]:
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    if "*" in origins:
+        return ["*"]
+    return origins
+
+
+_allowed_origins = allowed_cors_origins(settings.cors_origins)
 if _allowed_origins:
     app.add_middleware(
         CORSMiddleware,

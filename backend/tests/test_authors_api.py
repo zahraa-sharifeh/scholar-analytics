@@ -66,3 +66,34 @@ def test_html_import_cannot_overwrite_live_author(
     assert created.status_code == 200
     overwrite = client.post("/api/authors/import-html", json={"html": sample_html, "profile": "AbCd_123-xYz"})
     assert overwrite.status_code == 409
+
+
+def test_html_import_keeps_default_silhouette_photos(client: TestClient, sample_html: str) -> None:
+    html = sample_html.replace(
+        "</head>",
+        '<link rel="canonical" href="https://scholar.google.com/citations?user=AbCd_123-xYz" /></head>',
+    ).replace(
+        '<div id="gsc_prf_i">',
+        '<div id="gsc_prf_i"><img id="gsc_prf_pup-img" src="https://scholar.google.com/citations/images/avatar_scholar_128.png" />',
+    )
+    created = client.post("/api/authors/import-html", json={"html": html})
+    assert created.status_code == 200
+    assert created.json()["photo_url"] is None
+
+
+def test_html_import_fills_photo_when_page_has_no_scholar_id(client: TestClient, sample_html: str) -> None:
+    created = client.post("/api/authors/import-html", json={"html": sample_html, "profile": "AbCd_123-xYz"})
+    assert created.status_code == 200
+    assert (
+        created.json()["photo_url"]
+        == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=AbCd_123-xYz"
+    )
+
+
+def test_html_import_rejects_payloads_over_two_megabytes(client: TestClient) -> None:
+    html = "é" * 1_100_000
+    assert len(html) < 2_000_000
+    assert len(html.encode("utf-8")) > 2_000_000
+    response = client.post("/api/authors/import-html", json={"html": html})
+    assert response.status_code == 422
+    assert "2 MB" in response.text

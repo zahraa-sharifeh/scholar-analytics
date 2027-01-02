@@ -70,3 +70,5 @@ def test_normalizes_google_scholar_photo_urls() -> None:
         == "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=JicYPdAAAAAJ"
     )
     assert normalize_scholar_photo_url(None, "local-1234567890ab") is None
+    already = "https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=JicYPdAAAAAJ&citpid=2"
+    assert normalize_scholar_photo_url(already, "JicYPdAAAAAJ") == already

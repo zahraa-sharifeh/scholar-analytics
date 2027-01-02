@@ -10,6 +10,12 @@ import { LibraryStatsBanner } from "@/components/LibraryStats";
 import { extractScholarIdFromInput, scholarProfileUrl, SAMPLE_AUTHORS } from "@/lib/samples";
 
 const MAX_HTML_BYTES = 2_000_000;
+const HTML_TOO_LARGE =
+  "Saved HTML file is larger than 2 MB. Save as 'Webpage, HTML Only' instead of 'Webpage, Complete'.";
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
 
 function isBlockError(message: string): boolean {
   return /blocked|quota|rate limit|captcha/i.test(message);
@@ -90,7 +96,7 @@ export default function Home() {
   async function onHtmlFile(file: File | undefined) {
     if (!file) return;
     if (file.size > MAX_HTML_BYTES) {
-      setError("Saved HTML file is larger than 2 MB. Save as 'Webpage, HTML Only' instead of 'Webpage, Complete'.");
+      setError(HTML_TOO_LARGE);
       return;
     }
     setError("");
@@ -338,6 +344,10 @@ export default function Home() {
             className="panel search-panel"
             onSubmit={(e) => {
               e.preventDefault();
+              if (utf8ByteLength(savedHtml) > MAX_HTML_BYTES) {
+                setError(HTML_TOO_LARGE);
+                return;
+              }
               run(() => api.importFromHtml(savedHtml, htmlProfile || profile || undefined));
             }}
           >
@@ -393,8 +403,12 @@ export default function Home() {
               id="saved-html"
               value={savedHtml}
               onChange={(e) => {
-                setSavedHtml(e.target.value);
+                const next = e.target.value;
+                setSavedHtml(next);
                 setHtmlFileName(null);
+                if (utf8ByteLength(next) > MAX_HTML_BYTES) {
+                  setError(HTML_TOO_LARGE);
+                }
               }}
               placeholder="Or paste the saved Scholar profile HTML here"
               spellCheck={false}
